@@ -68,7 +68,13 @@ def main():
     img.save("logo.png")
     sizes = [(s, s) for s in (16, 32, 48, 64, 128, 256)]
     img.save("icon.ico", sizes=sizes)
-    print("Wrote logo.png and icon.ico")
+    written = ["logo.png", "icon.ico"]
+    try:
+        img.save("icon.icns")        # macOS app icon
+        written.append("icon.icns")
+    except Exception as e:
+        print(f"(skipped icon.icns: {e})")
+    print("Wrote " + ", ".join(written))
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ Build: build.bat   (produces dist/MorphKit.exe)
 """
 import os
 import sys
+import json
 import threading
 import webbrowser
 import tkinter as tk
@@ -30,11 +31,109 @@ def resource_path(name):
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, name)
 
+
+# --- Persistent settings (remember the user's last choices) -----------------
+CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".morphkit")
+CONFIG_PATH = os.path.join(CONFIG_DIR, "settings.json")
+
+
+def load_settings():
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_settings(data):
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except Exception:
+        pass  # never let a settings write crash the app
+
+
+# --- Footer icon glyphs (drawn with Pillow; no emoji-font dependency) -------
+def _glyph_image(kind, px=18):
+    """Return a crisp white line-icon as a CTkImage, drawn at 4x then scaled."""
+    from PIL import Image, ImageDraw
+    S = px * 4
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    w = max(2, int(S * 0.07))
+    white = (255, 255, 255, 255)
+    m = int(S * 0.16)                 # margin
+    a, b = m, S - m                   # icon bounds
+
+    if kind == "Website":             # globe
+        d.ellipse([a, a, b, b], outline=white, width=w)
+        cx = S // 2
+        d.line([cx, a, cx, b], fill=white, width=w)
+        d.line([a, cx, b, cx], fill=white, width=w)
+        d.ellipse([a + (b - a) * 0.28, a, b - (b - a) * 0.28, b],
+                  outline=white, width=w)
+    elif kind == "GitHub":            # code brackets  </>
+        d.line([(S * 0.36, a), (S * 0.20, S / 2), (S * 0.36, b)],
+               fill=white, width=w, joint="curve")
+        d.line([(S * 0.64, a), (S * 0.80, S / 2), (S * 0.64, b)],
+               fill=white, width=w, joint="curve")
+        d.line([(S * 0.56, a), (S * 0.44, b)], fill=white, width=w)
+    elif kind == "Discord":           # speech / community bubble
+        d.rounded_rectangle([a, a, b, S * 0.72], radius=int(S * 0.18),
+                            outline=white, width=w)
+        d.polygon([(S * 0.33, S * 0.72), (S * 0.33, S * 0.9),
+                   (S * 0.52, S * 0.72)], fill=white)
+        r = int(S * 0.045)
+        for fx in (0.37, 0.5, 0.63):
+            cx = S * fx
+            cy = S * 0.42
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=white)
+    elif kind == "Support":           # heart
+        top = S * 0.30
+        rad = (b - a) / 4.0
+        lx, rx = a + rad, b - rad
+        d.ellipse([a, top - rad, a + 2 * rad, top + rad], fill=white)
+        d.ellipse([b - 2 * rad, top - rad, b, top + rad], fill=white)
+        d.polygon([(a, top), (b, top), (S / 2, b)], fill=white)
+    else:
+        d.ellipse([a, a, b, b], outline=white, width=w)
+
+    im = im.resize((px, px), Image.LANCZOS)
+    return ctk.CTkImage(light_image=im, dark_image=im, size=(px, px))
+
+
+class _Tooltip:
+    """A tiny hover tooltip for a widget."""
+    def __init__(self, widget, text):
+        self.widget, self.text, self.tip = widget, text, None
+        widget.bind("<Enter>", self._show, add="+")
+        widget.bind("<Leave>", self._hide, add="+")
+
+    def _show(self, _=None):
+        if self.tip or not self.text:
+            return
+        try:
+            x = self.widget.winfo_rootx() + self.widget.winfo_width() // 2
+            y = self.widget.winfo_rooty() - 28
+        except Exception:
+            return
+        self.tip = tk.Toplevel(self.widget)
+        self.tip.wm_overrideredirect(True)
+        self.tip.wm_geometry(f"+{x - 24}+{y}")
+        tk.Label(self.tip, text=self.text, bg="#0b0d10", fg="white",
+                 padx=8, pady=3, font=("", 9)).pack()
+
+    def _hide(self, _=None):
+        if self.tip:
+            self.tip.destroy()
+            self.tip = None
+
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
 APP_NAME = "MorphKit"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 COMPANY = "Alter Industries"
 APP_TITLE = f"{APP_NAME} - by {COMPANY}"
 
@@ -42,14 +141,21 @@ LINKS = {
     "Website": "https://alterindustries.dev",
     "GitHub": "https://github.com/Alter1987/MorphKit",
     "Discord": "https://discord.gg/9ZGD5FzkKk",
+    # Where the Support (donate) button points. Swap for a Ko-fi / Buy Me a
+    # Coffee / GitHub Sponsors / PayPal link when you have one.
+    "Support": "https://alterindustries.dev",
 }
 
-# Brand-ish accent colors for the footer link buttons
+# Brand-ish accent colors for the footer icon buttons (normal, hover)
 LINK_COLORS = {
     "Website": ("#2563eb", "#1d4ed8"),
     "GitHub":  ("#444c56", "#2d333b"),
     "Discord": ("#5865F2", "#4752c4"),
+    "Support": ("#e5484d", "#c93c40"),
 }
+
+# Footer button order and the tooltip/label for each.
+FOOTER_ITEMS = ["Website", "GitHub", "Discord", "Support"]
 
 
 # Base class gains drag-and-drop mixin only when tkinterdnd2 is available.
@@ -68,6 +174,7 @@ class App(_AppBase):
                 self.TkdndVersion = TkinterDnD._require(self)
             except Exception:
                 pass
+        self.settings = load_settings()
         self.title(APP_TITLE)
         self.geometry("920x720")
         self.minsize(860, 660)
@@ -83,6 +190,38 @@ class App(_AppBase):
 
         self._build_convert_tab(self.tabs.tab("Convert"))
         self._build_qr_tab(self.tabs.tab("QR Generator"))
+
+        # Save settings when the window closes.
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _on_close(self):
+        try:
+            self._save_settings()
+        finally:
+            self.destroy()
+
+    def _save_settings(self):
+        s = dict(self.settings)
+        # Convert tab
+        s["category"] = self.category.get()
+        s["formats"] = self.fmt_map
+        s["out_dir"] = self.out_dir.get().strip()
+        if hasattr(self, "quality"):
+            s["quality"] = int(self.quality.get())
+        if hasattr(self, "vres"):
+            s["vres"] = self.vres.get()
+        if hasattr(self, "abr"):
+            s["abr"] = self.abr.get()
+        # QR tab
+        s["qr"] = {
+            "type": self.qr_type.get(),
+            "shape": self.qr_shape.get(),
+            "fg": self.qr_fg, "bg": self.qr_bg,
+            "grad2": self.qr_grad2, "grad_type": self.qr_grad_type.get(),
+            "ec": self.qr_ec.get(), "size": self.qr_size.get(),
+        }
+        self.settings = s
+        save_settings(s)
 
     def _set_app_icon(self):
         """Set the title-bar / taskbar icon. .ico works on Windows; fall back
@@ -123,16 +262,21 @@ class App(_AppBase):
         credit.bind("<Button-1>", lambda e: webbrowser.open(LINKS["Website"]))
         credit.configure(cursor="hand2")
 
-        # Right: clickable link buttons
+        # Right: compact icon buttons (icon only, label on hover)
+        self._footer_icons = {}  # keep refs so images aren't garbage-collected
         right = ctk.CTkFrame(footer, fg_color="transparent")
         right.pack(side="right", padx=10)
-        for name in ("Website", "GitHub", "Discord"):
+        for name in FOOTER_ITEMS:
             fg, hover = LINK_COLORS[name]
-            ctk.CTkButton(
-                right, text=name, width=90, height=30,
-                fg_color=fg, hover_color=hover, font=("", 12, "bold"),
+            img = _glyph_image(name)
+            self._footer_icons[name] = img
+            btn = ctk.CTkButton(
+                right, text="", image=img, width=36, height=32,
+                fg_color=fg, hover_color=hover,
                 command=lambda u=LINKS[name]: webbrowser.open(u),
-            ).pack(side="left", padx=4)
+            )
+            btn.pack(side="left", padx=4)
+            _Tooltip(btn, name)
 
     # ==================================================================
     # CONVERT TAB
@@ -174,6 +318,9 @@ class App(_AppBase):
 
     def _build_convert_tab(self, root):
         self.files = []
+        # Remembered target format per category.
+        self.fmt_map = {"Image": "PNG", "Video": "MP4", "Audio": "MP3"}
+        self.fmt_map.update(self.settings.get("formats", {}))
 
         top = ctk.CTkFrame(root)
         top.pack(fill="x", padx=10, pady=(10, 6))
@@ -185,7 +332,9 @@ class App(_AppBase):
         self.category.pack(side="left", padx=4)
 
         ctk.CTkLabel(top, text="Convert to:").pack(side="left", padx=(16, 4))
-        self.out_format = ctk.CTkOptionMenu(top, values=C.IMAGE_FORMATS, width=110)
+        self.out_format = ctk.CTkOptionMenu(
+            top, values=C.IMAGE_FORMATS, width=110,
+            command=self._on_format_change)
         self.out_format.pack(side="left", padx=4)
 
         ctk.CTkButton(top, text="+ Add Files", command=self._add_files,
@@ -226,6 +375,15 @@ class App(_AppBase):
         self.status = ctk.CTkLabel(bottom, text="Ready", width=160, anchor="w")
         self.status.pack(side="left", padx=8)
 
+        # Restore the user's last-used choices.
+        saved_dir = self.settings.get("out_dir")
+        if saved_dir:
+            self.out_dir.insert(0, saved_dir)
+        saved_cat = self.settings.get("category")
+        if saved_cat in ("Image", "Video", "Audio"):
+            self.category.set(saved_cat)
+        self._on_category_change()
+
     def _build_image_options(self):
         for w in self.opt_frame.winfo_children():
             w.destroy()
@@ -233,9 +391,10 @@ class App(_AppBase):
         if cat == "Image":
             ctk.CTkLabel(self.opt_frame, text="Quality:").pack(side="left", padx=(8, 4))
             self.quality = ctk.CTkSlider(self.opt_frame, from_=10, to=100, width=160)
-            self.quality.set(90)
+            self.quality.set(int(self.settings.get("quality", 90)))
             self.quality.pack(side="left", padx=4)
-            self.quality_lbl = ctk.CTkLabel(self.opt_frame, text="90")
+            self.quality_lbl = ctk.CTkLabel(
+                self.opt_frame, text=str(int(self.quality.get())))
             self.quality_lbl.pack(side="left")
             self.quality.configure(command=lambda v: self.quality_lbl.configure(
                 text=str(int(v))))
@@ -249,28 +408,33 @@ class App(_AppBase):
             self.vres = ctk.CTkOptionMenu(
                 self.opt_frame,
                 values=["Original", "1080p", "720p", "480p", "360p"], width=120)
+            self.vres.set(self.settings.get("vres", "Original"))
             self.vres.pack(side="left", padx=4)
             ctk.CTkLabel(self.opt_frame, text="Audio bitrate:").pack(side="left", padx=(16, 4))
             self.abr = ctk.CTkOptionMenu(
                 self.opt_frame, values=["128k", "192k", "256k", "320k"], width=100)
-            self.abr.set("192k")
+            self.abr.set(self.settings.get("abr", "192k"))
             self.abr.pack(side="left", padx=4)
         elif cat == "Audio":
             ctk.CTkLabel(self.opt_frame, text="Bitrate:").pack(side="left", padx=(8, 4))
             self.abr = ctk.CTkOptionMenu(
                 self.opt_frame, values=["128k", "192k", "256k", "320k"], width=100)
-            self.abr.set("192k")
+            self.abr.set(self.settings.get("abr", "192k"))
             self.abr.pack(side="left", padx=4)
             ctk.CTkLabel(self.opt_frame,
                          text="(Lossless formats ignore bitrate)").pack(
                 side="left", padx=10)
 
+    def _on_format_change(self, value):
+        self.fmt_map[self.category.get()] = value
+
     def _on_category_change(self, _=None):
         mapping = {"Image": C.IMAGE_FORMATS, "Video": C.VIDEO_FORMATS,
                    "Audio": C.AUDIO_FORMATS}
-        vals = mapping[self.category.get()]
+        cat = self.category.get()
+        vals = mapping[cat]
         self.out_format.configure(values=vals)
-        self.out_format.set(vals[0])
+        self.out_format.set(self.fmt_map.get(cat, vals[0]))
         self._build_image_options()
 
     def _add_files(self):
@@ -307,6 +471,7 @@ class App(_AppBase):
         if not self.files:
             messagebox.showwarning(APP_NAME, "Add some files first.")
             return
+        self._save_settings()  # remember formats / output folder / options
         self.convert_btn.configure(state="disabled")
         threading.Thread(target=self._convert_worker, daemon=True).start()
 
@@ -341,10 +506,17 @@ class App(_AppBase):
         elif cat == "Audio":
             audio_bitrate = self.abr.get()
 
-        for src in self.files:
+        skipped = []
+        for i, src in enumerate(self.files):
             name = os.path.basename(src)
-            self.after(0, self._set_status, f"Converting {name}...",
-                       done / total)
+            self.after(0, self._set_status,
+                       f"Converting {i + 1}/{total}: {name}...", i / total)
+
+            # Only convert files that match the selected type; skip the rest
+            # cleanly instead of failing the whole batch.
+            if C.detect_category(src) != cat:
+                skipped.append(name)
+                continue
             try:
                 base = os.path.splitext(os.path.basename(src))[0]
                 folder = out_dir or os.path.dirname(src)
@@ -371,23 +543,35 @@ class App(_AppBase):
             except Exception as e:
                 errors.append(f"{name}: {e}")
 
-        self.after(0, self._set_status,
-                   f"Done: {done}/{total} converted", 1.0)
+        summary = f"Done: {done}/{total} converted"
+        if skipped:
+            summary += f", {len(skipped)} skipped"
+        self.after(0, self._set_status, summary, 1.0)
         self.after(0, lambda: self.convert_btn.configure(state="normal"))
+
         if errors:
-            self.after(0, lambda: messagebox.showerror(
-                APP_NAME, "Some files failed:\n\n" + "\n".join(errors[:10])))
+            msg = "Some files failed:\n\n" + "\n".join(errors[:10])
+            self.after(0, lambda m=msg: messagebox.showerror(APP_NAME, m))
         elif done:
-            self.after(0, lambda: messagebox.showinfo(
-                APP_NAME, f"Converted {done} file(s) successfully."))
+            extra = ""
+            if skipped:
+                extra = (f"\n\nSkipped {len(skipped)} file(s) that aren't "
+                         f"{cat.lower()}s — switch the Category to convert those.")
+            self.after(0, lambda e=extra: messagebox.showinfo(
+                APP_NAME, f"Converted {done} file(s) successfully.{e}"))
+        elif skipped:
+            self.after(0, lambda: messagebox.showwarning(
+                APP_NAME, f"Nothing converted: none of the files are "
+                          f"{cat.lower()}s. Set the Category to match your files."))
 
     # ==================================================================
     # QR TAB
     # ==================================================================
     def _build_qr_tab(self, root):
-        self.qr_fg = "#000000"
-        self.qr_bg = "#ffffff"
-        self.qr_grad2 = "#4444ff"
+        qr = self.settings.get("qr", {})
+        self.qr_fg = qr.get("fg", "#000000")
+        self.qr_bg = qr.get("bg", "#ffffff")
+        self.qr_grad2 = qr.get("grad2", "#4444ff")
         self.qr_logo = None
         self.qr_field_widgets = {}
         self._qr_preview_img = None
@@ -481,10 +665,43 @@ class App(_AppBase):
         ctk.CTkButton(btns, text="Save SVG", command=lambda: self._qr_save("svg"),
                       width=120).pack(side="left", padx=4)
 
-        # Preview canvas
-        self.qr_preview_lbl = ctk.CTkLabel(right, text="Preview appears here",
-                                           width=360, height=360)
+        # Preview canvas (also a drop zone for a logo image)
+        self.qr_preview_lbl = ctk.CTkLabel(
+            right, text="Preview appears here\n\n(tip: drop a logo image here)",
+            width=360, height=360)
         self.qr_preview_lbl.pack(expand=True)
+        if _DND:
+            try:
+                self.qr_preview_lbl.drop_target_register(DND_FILES)
+                self.qr_preview_lbl.dnd_bind("<<Drop>>", self._on_logo_drop)
+            except Exception:
+                pass
+
+        # Restore saved QR styling choices.
+        try:
+            if qr.get("type") in dict(self._QR_FIELDS):
+                self.qr_type.set(qr["type"]); self._build_qr_fields()
+            if qr.get("shape"):
+                self.qr_shape.set(qr["shape"])
+            if qr.get("grad_type"):
+                self.qr_grad_type.set(qr["grad_type"])
+            if qr.get("ec"):
+                self.qr_ec.set(qr["ec"])
+            if qr.get("size"):
+                self.qr_size.set(qr["size"])
+        except Exception:
+            pass
+
+    def _on_logo_drop(self, event):
+        for p in self.tk.splitlist(event.data):
+            p = p.strip().strip("{}")
+            if os.path.isfile(p) and os.path.splitext(p)[1].lower() in (
+                    ".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+                self.qr_logo = p
+                self.logo_lbl.configure(text=os.path.basename(p))
+                self._qr_preview()
+                break
+        return event.action
 
     _QR_FIELDS = {
         "URL": [("url", "Website URL")],

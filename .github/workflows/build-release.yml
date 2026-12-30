@@ -28,7 +28,7 @@ jobs:
           - os: macos-latest
             label: macOS
             sep: ":"
-            iconflag: ""
+            iconflag: "--icon icon.icns"
           - os: ubuntu-latest
             label: Linux
             sep: ":"
