@@ -1,7 +1,14 @@
-# FreeConverter
+# MorphKit
 
-A free, **100% local** file converter + QR code generator. No ads, no uploads,
+**A free, 100% local file converter + QR code generator.** No ads, no uploads,
 no sketchy websites — everything runs on your own computer.
+
+Made by **[Alter Industries](https://alterindustries.dev)** ·
+[Website](https://alterindustries.dev) ·
+[GitHub](https://github.com/Alter1987/free-file-converter-and-qr-code-generator) ·
+[Discord](https://discord.gg/9ZGD5FzkKk)
+
+---
 
 - **Convert** images, video, and audio between formats
 - **QR Generator** with colors, gradients, shapes, logos, and PNG/SVG export
@@ -22,7 +29,7 @@ no sketchy websites — everything runs on your own computer.
 2. Wait a couple of minutes. When it finishes you'll have:
 
    ```
-   dist\FreeConverter.exe
+   dist\MorphKit.exe
    ```
 
 3. That single `.exe` is self-contained — copy it anywhere (Desktop, USB stick,
@@ -70,3 +77,13 @@ Tips:
 - Converted files are written next to the originals (or to your chosen output
   folder) — originals are never modified.
 - Everything is offline. Nothing is uploaded anywhere.
+
+---
+
+## Community & support
+
+- 🌐 Website: https://alterindustries.dev
+- 💬 Discord: https://discord.gg/9ZGD5FzkKk
+- 🐙 GitHub: https://github.com/Alter1987/free-file-converter-and-qr-code-generator
+
+© Alter Industries. Free to use.

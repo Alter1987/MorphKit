@@ -1,7 +1,7 @@
 @echo off
 REM ============================================================
-REM  FreeConverter - one-click build script (Windows)
-REM  Produces:  dist\FreeConverter.exe   (a single standalone file)
+REM  MorphKit - one-click build script (Windows)
+REM  Produces:  dist\MorphKit.exe   (a single standalone file)
 REM ============================================================
 setlocal
 
@@ -27,7 +27,7 @@ if errorlevel 1 (
 
 echo.
 echo === [3/4] Building the EXE (this can take a couple of minutes) ===
-pyinstaller --noconfirm --onefile --windowed --name FreeConverter ^
+pyinstaller --noconfirm --onefile --windowed --name MorphKit ^
   --collect-all customtkinter ^
   --collect-all imageio_ffmpeg ^
   --collect-all pillow_heif ^
@@ -40,7 +40,7 @@ if errorlevel 1 (
 
 echo.
 echo === [4/4] Done! ===
-echo Your app is here:  dist\FreeConverter.exe
+echo Your app is here:  dist\MorphKit.exe
 echo You can copy that single file anywhere and double-click to run it.
 echo.
 pause

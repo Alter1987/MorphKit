@@ -1,11 +1,13 @@
 """
-FreeConverter - a free, local, no-ads file converter + QR code generator.
+MorphKit - a free, local, no-ads file converter + QR code generator.
+Made by Alter Industries - https://alterindustries.dev
 
 Run:   python app.py
-Build: build.bat   (produces dist/FreeConverter.exe)
+Build: build.bat   (produces dist/MorphKit.exe)
 """
 import os
 import threading
+import webbrowser
 import tkinter as tk
 from tkinter import filedialog, colorchooser, messagebox
 
@@ -16,23 +18,75 @@ import converters as C
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
-APP_TITLE = "FreeConverter"
+APP_NAME = "MorphKit"
+APP_VERSION = "1.0.0"
+COMPANY = "Alter Industries"
+APP_TITLE = f"{APP_NAME} - by {COMPANY}"
+
+LINKS = {
+    "Website": "https://alterindustries.dev",
+    "GitHub": "https://github.com/Alter1987/free-file-converter-and-qr-code-generator",
+    "Discord": "https://discord.gg/9ZGD5FzkKk",
+}
+
+# Brand-ish accent colors for the footer link buttons
+LINK_COLORS = {
+    "Website": ("#2563eb", "#1d4ed8"),
+    "GitHub":  ("#444c56", "#2d333b"),
+    "Discord": ("#5865F2", "#4752c4"),
+}
 
 
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("920x680")
-        self.minsize(860, 620)
+        self.geometry("920x720")
+        self.minsize(860, 660)
+
+        # Footer first so it stays pinned to the bottom under the tabs.
+        self._build_footer()
 
         self.tabs = ctk.CTkTabview(self)
-        self.tabs.pack(fill="both", expand=True, padx=12, pady=12)
+        self.tabs.pack(fill="both", expand=True, padx=12, pady=(12, 4))
         self.tabs.add("Convert")
         self.tabs.add("QR Generator")
 
         self._build_convert_tab(self.tabs.tab("Convert"))
         self._build_qr_tab(self.tabs.tab("QR Generator"))
+
+    # ==================================================================
+    # BRANDING FOOTER
+    # ==================================================================
+    def _build_footer(self):
+        footer = ctk.CTkFrame(self, height=46, corner_radius=0,
+                              fg_color=("#e5e7eb", "#15171c"))
+        footer.pack(side="bottom", fill="x")
+        footer.pack_propagate(False)
+
+        # Left: brand + made-by credit
+        left = ctk.CTkFrame(footer, fg_color="transparent")
+        left.pack(side="left", padx=14)
+        ctk.CTkLabel(left, text=APP_NAME, font=("", 15, "bold")).pack(side="left")
+        ctk.CTkLabel(left, text=f"  v{APP_VERSION}",
+                     text_color=("gray45", "gray55"),
+                     font=("", 11)).pack(side="left")
+        credit = ctk.CTkLabel(left, text=f"   Made by {COMPANY}",
+                              text_color=("gray40", "gray60"), font=("", 12))
+        credit.pack(side="left")
+        credit.bind("<Button-1>", lambda e: webbrowser.open(LINKS["Website"]))
+        credit.configure(cursor="hand2")
+
+        # Right: clickable link buttons
+        right = ctk.CTkFrame(footer, fg_color="transparent")
+        right.pack(side="right", padx=10)
+        for name in ("Website", "GitHub", "Discord"):
+            fg, hover = LINK_COLORS[name]
+            ctk.CTkButton(
+                right, text=name, width=90, height=30,
+                fg_color=fg, hover_color=hover, font=("", 12, "bold"),
+                command=lambda u=LINKS[name]: webbrowser.open(u),
+            ).pack(side="left", padx=4)
 
     # ==================================================================
     # CONVERT TAB
@@ -169,7 +223,7 @@ class App(ctk.CTk):
 
     def _start_convert(self):
         if not self.files:
-            messagebox.showwarning(APP_TITLE, "Add some files first.")
+            messagebox.showwarning(APP_NAME, "Add some files first.")
             return
         self.convert_btn.configure(state="disabled")
         threading.Thread(target=self._convert_worker, daemon=True).start()
@@ -240,10 +294,10 @@ class App(ctk.CTk):
         self.after(0, lambda: self.convert_btn.configure(state="normal"))
         if errors:
             self.after(0, lambda: messagebox.showerror(
-                APP_TITLE, "Some files failed:\n\n" + "\n".join(errors[:10])))
+                APP_NAME, "Some files failed:\n\n" + "\n".join(errors[:10])))
         elif done:
             self.after(0, lambda: messagebox.showinfo(
-                APP_TITLE, f"Converted {done} file(s) successfully."))
+                APP_NAME, f"Converted {done} file(s) successfully."))
 
     # ==================================================================
     # QR TAB
@@ -452,7 +506,7 @@ class App(ctk.CTk):
                                                 size=disp.size)
             self.qr_preview_lbl.configure(image=self._qr_preview_img, text="")
         except Exception as e:
-            messagebox.showerror(APP_TITLE, str(e))
+            messagebox.showerror(APP_NAME, str(e))
 
     def _qr_save(self, kind):
         try:
@@ -480,10 +534,10 @@ class App(ctk.CTk):
                 C.save_qr_svg(data, path, fg=self.qr_fg, bg=self.qr_bg,
                               error=ec, border=4,
                               transparent=bool(self.qr_transparent.get()))
-            messagebox.showinfo(APP_TITLE, f"Saved:\n{path}")
+            messagebox.showinfo(APP_NAME, f"Saved:\n{path}")
             self._qr_preview()
         except Exception as e:
-            messagebox.showerror(APP_TITLE, str(e))
+            messagebox.showerror(APP_NAME, str(e))
 
 
 if __name__ == "__main__":
