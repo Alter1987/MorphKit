@@ -9,7 +9,7 @@ no sketchy websites — everything runs on your own computer.
 
 Made by **[Alter Industries](https://alterindustries.dev)** ·
 [Website](https://alterindustries.dev) ·
-[GitHub](https://github.com/Alter1987/free-file-converter-and-qr-code-generator) ·
+[GitHub](https://github.com/Alter1987/MorphKit) ·
 [Discord](https://discord.gg/9ZGD5FzkKk)
 
 ---
@@ -88,7 +88,7 @@ Tips:
 
 - 🌐 Website: https://alterindustries.dev
 - 💬 Discord: https://discord.gg/9ZGD5FzkKk
-- 🐙 GitHub: https://github.com/Alter1987/free-file-converter-and-qr-code-generator
+- 🐙 GitHub: https://github.com/Alter1987/MorphKit
 
 ## License
 

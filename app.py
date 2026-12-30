@@ -33,7 +33,7 @@ APP_TITLE = f"{APP_NAME} - by {COMPANY}"
 
 LINKS = {
     "Website": "https://alterindustries.dev",
-    "GitHub": "https://github.com/Alter1987/free-file-converter-and-qr-code-generator",
+    "GitHub": "https://github.com/Alter1987/MorphKit",
     "Discord": "https://discord.gg/9ZGD5FzkKk",
 }
 
