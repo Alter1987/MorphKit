@@ -16,6 +16,13 @@ import customtkinter as ctk
 
 import converters as C
 
+# Optional drag-and-drop support (tkinterdnd2). The app works fine without it.
+try:
+    from tkinterdnd2 import TkinterDnD, DND_FILES
+    _DND = True
+except Exception:
+    _DND = False
+
 
 def resource_path(name):
     """Path to a bundled resource, working both from source and inside the
@@ -45,9 +52,22 @@ LINK_COLORS = {
 }
 
 
-class App(ctk.CTk):
+# Base class gains drag-and-drop mixin only when tkinterdnd2 is available.
+_AppBase = type(
+    "_AppBase",
+    (ctk.CTk, TkinterDnD.DnDWrapper) if _DND else (ctk.CTk,),
+    {},
+)
+
+
+class App(_AppBase):
     def __init__(self):
         super().__init__()
+        if _DND:
+            try:
+                self.TkdndVersion = TkinterDnD._require(self)
+            except Exception:
+                pass
         self.title(APP_TITLE)
         self.geometry("920x720")
         self.minsize(860, 660)
@@ -117,6 +137,41 @@ class App(ctk.CTk):
     # ==================================================================
     # CONVERT TAB
     # ==================================================================
+    _EMPTY_LIST_HINT = ("No files added yet.\n\n"
+                        "Drag & drop files here, or click \"+ Add Files\".\n")
+
+    def _register_drop_targets(self, root):
+        """Accept files dropped anywhere on the Convert tab or the file list."""
+        if not _DND:
+            return
+        for widget in (self.file_box, root):
+            try:
+                widget.drop_target_register(DND_FILES)
+                widget.dnd_bind("<<Drop>>", self._on_drop)
+            except Exception:
+                pass
+
+    def _on_drop(self, event):
+        paths = self.tk.splitlist(event.data)
+        added, first_cat = 0, None
+        for p in paths:
+            p = p.strip().strip("{}")
+            if not p or os.path.isdir(p) or p in self.files:
+                continue
+            cat = C.detect_category(p)
+            if not cat:
+                continue
+            self.files.append(p)
+            added += 1
+            first_cat = first_cat or cat
+        if added:
+            # Jump the category selector to match what was dropped, for convenience
+            if first_cat and self.category.get() != first_cat:
+                self.category.set(first_cat)
+                self._on_category_change()
+            self._refresh_file_box()
+        return event.action
+
     def _build_convert_tab(self, root):
         self.files = []
 
@@ -138,11 +193,12 @@ class App(ctk.CTk):
         ctk.CTkButton(top, text="Clear", command=self._clear_files,
                       width=70, fg_color="gray30").pack(side="right")
 
-        # File list
+        # File list (also a drag-and-drop zone)
         self.file_box = ctk.CTkTextbox(root, height=180)
         self.file_box.pack(fill="both", expand=True, padx=10, pady=6)
-        self.file_box.insert("1.0", "No files added yet.\n")
+        self.file_box.insert("1.0", self._EMPTY_LIST_HINT)
         self.file_box.configure(state="disabled")
+        self._register_drop_targets(root)
 
         # Options row (dynamic)
         self.opt_frame = ctk.CTkFrame(root)
@@ -234,7 +290,7 @@ class App(ctk.CTk):
         self.file_box.configure(state="normal")
         self.file_box.delete("1.0", "end")
         if not self.files:
-            self.file_box.insert("1.0", "No files added yet.\n")
+            self.file_box.insert("1.0", self._EMPTY_LIST_HINT)
         else:
             for p in self.files:
                 cat = C.detect_category(p) or "?"

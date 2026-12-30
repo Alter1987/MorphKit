@@ -65,7 +65,7 @@ needed on the target machine.
 
 1. Go to the **Convert** tab.
 2. Pick a **Category** (Image / Video / Audio) and the format to **Convert to**.
-3. Click **+ Add Files** (you can add many at once — batch conversion).
+3. Click **+ Add Files** — or just **drag & drop** files onto the window (you can add many at once — batch conversion).
 4. Adjust options:
    - *Images:* quality + optional max width (keeps aspect ratio).
    - *Video:* output resolution + audio bitrate.

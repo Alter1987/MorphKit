@@ -34,6 +34,7 @@ pyinstaller --noconfirm --onefile --windowed --name MorphKit ^
   --collect-all customtkinter ^
   --collect-all imageio_ffmpeg ^
   --collect-all pillow_heif ^
+  --collect-all tkinterdnd2 ^
   app.py
 if errorlevel 1 (
     echo ERROR: PyInstaller build failed.

@@ -4,3 +4,4 @@ pillow-heif>=0.15.0
 qrcode>=7.4.2
 segno>=1.6.1
 imageio-ffmpeg>=0.4.9
+tkinterdnd2>=0.4.2
