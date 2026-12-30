@@ -17,6 +17,11 @@ jobs:
   build:
     name: Build (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    # macOS (arm64) runners are capacity-constrained and sometimes cannot be
+    # acquired; softfail lets that job fail without failing the whole release
+    # or blocking the Windows/Linux downloads. Re-run the job to get the Mac
+    # build once a runner is free.
+    continue-on-error: ${{ matrix.softfail }}
     strategy:
       fail-fast: false
       matrix:
@@ -25,14 +30,17 @@ jobs:
             label: Windows
             sep: ";"
             iconflag: "--icon icon.ico"
+            softfail: false
           - os: macos-latest
             label: macOS
             sep: ":"
             iconflag: "--icon icon.icns"
+            softfail: true
           - os: ubuntu-latest
             label: Linux
             sep: ":"
             iconflag: ""
+            softfail: false
 
     steps:
       - name: Check out code
