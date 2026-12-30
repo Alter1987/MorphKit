@@ -1,0 +1,490 @@
+"""
+FreeConverter - a free, local, no-ads file converter + QR code generator.
+
+Run:   python app.py
+Build: build.bat   (produces dist/FreeConverter.exe)
+"""
+import os
+import threading
+import tkinter as tk
+from tkinter import filedialog, colorchooser, messagebox
+
+import customtkinter as ctk
+
+import converters as C
+
+ctk.set_appearance_mode("dark")
+ctk.set_default_color_theme("blue")
+
+APP_TITLE = "FreeConverter"
+
+
+class App(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title(APP_TITLE)
+        self.geometry("920x680")
+        self.minsize(860, 620)
+
+        self.tabs = ctk.CTkTabview(self)
+        self.tabs.pack(fill="both", expand=True, padx=12, pady=12)
+        self.tabs.add("Convert")
+        self.tabs.add("QR Generator")
+
+        self._build_convert_tab(self.tabs.tab("Convert"))
+        self._build_qr_tab(self.tabs.tab("QR Generator"))
+
+    # ==================================================================
+    # CONVERT TAB
+    # ==================================================================
+    def _build_convert_tab(self, root):
+        self.files = []
+
+        top = ctk.CTkFrame(root)
+        top.pack(fill="x", padx=10, pady=(10, 6))
+
+        ctk.CTkLabel(top, text="Category:").pack(side="left", padx=(8, 4))
+        self.category = ctk.CTkOptionMenu(
+            top, values=["Image", "Video", "Audio"],
+            command=self._on_category_change, width=120)
+        self.category.pack(side="left", padx=4)
+
+        ctk.CTkLabel(top, text="Convert to:").pack(side="left", padx=(16, 4))
+        self.out_format = ctk.CTkOptionMenu(top, values=C.IMAGE_FORMATS, width=110)
+        self.out_format.pack(side="left", padx=4)
+
+        ctk.CTkButton(top, text="+ Add Files", command=self._add_files,
+                      width=110).pack(side="right", padx=8)
+        ctk.CTkButton(top, text="Clear", command=self._clear_files,
+                      width=70, fg_color="gray30").pack(side="right")
+
+        # File list
+        self.file_box = ctk.CTkTextbox(root, height=180)
+        self.file_box.pack(fill="both", expand=True, padx=10, pady=6)
+        self.file_box.insert("1.0", "No files added yet.\n")
+        self.file_box.configure(state="disabled")
+
+        # Options row (dynamic)
+        self.opt_frame = ctk.CTkFrame(root)
+        self.opt_frame.pack(fill="x", padx=10, pady=6)
+        self._build_image_options()
+
+        # Output folder
+        outf = ctk.CTkFrame(root)
+        outf.pack(fill="x", padx=10, pady=6)
+        ctk.CTkLabel(outf, text="Output folder:").pack(side="left", padx=(8, 4))
+        self.out_dir = ctk.CTkEntry(outf, placeholder_text="(same as source file)")
+        self.out_dir.pack(side="left", fill="x", expand=True, padx=4)
+        ctk.CTkButton(outf, text="Browse", width=80,
+                      command=self._pick_out_dir).pack(side="left", padx=6)
+
+        # Convert + progress
+        bottom = ctk.CTkFrame(root)
+        bottom.pack(fill="x", padx=10, pady=(6, 10))
+        self.convert_btn = ctk.CTkButton(bottom, text="Convert",
+                                         command=self._start_convert, height=40)
+        self.convert_btn.pack(side="left", padx=8, pady=8)
+        self.progress = ctk.CTkProgressBar(bottom)
+        self.progress.set(0)
+        self.progress.pack(side="left", fill="x", expand=True, padx=8)
+        self.status = ctk.CTkLabel(bottom, text="Ready", width=160, anchor="w")
+        self.status.pack(side="left", padx=8)
+
+    def _build_image_options(self):
+        for w in self.opt_frame.winfo_children():
+            w.destroy()
+        cat = self.category.get()
+        if cat == "Image":
+            ctk.CTkLabel(self.opt_frame, text="Quality:").pack(side="left", padx=(8, 4))
+            self.quality = ctk.CTkSlider(self.opt_frame, from_=10, to=100, width=160)
+            self.quality.set(90)
+            self.quality.pack(side="left", padx=4)
+            self.quality_lbl = ctk.CTkLabel(self.opt_frame, text="90")
+            self.quality_lbl.pack(side="left")
+            self.quality.configure(command=lambda v: self.quality_lbl.configure(
+                text=str(int(v))))
+            ctk.CTkLabel(self.opt_frame, text="Max width (px, optional):").pack(
+                side="left", padx=(16, 4))
+            self.resize_w = ctk.CTkEntry(self.opt_frame, width=80,
+                                         placeholder_text="auto")
+            self.resize_w.pack(side="left", padx=4)
+        elif cat == "Video":
+            ctk.CTkLabel(self.opt_frame, text="Resolution:").pack(side="left", padx=(8, 4))
+            self.vres = ctk.CTkOptionMenu(
+                self.opt_frame,
+                values=["Original", "1080p", "720p", "480p", "360p"], width=120)
+            self.vres.pack(side="left", padx=4)
+            ctk.CTkLabel(self.opt_frame, text="Audio bitrate:").pack(side="left", padx=(16, 4))
+            self.abr = ctk.CTkOptionMenu(
+                self.opt_frame, values=["128k", "192k", "256k", "320k"], width=100)
+            self.abr.set("192k")
+            self.abr.pack(side="left", padx=4)
+        elif cat == "Audio":
+            ctk.CTkLabel(self.opt_frame, text="Bitrate:").pack(side="left", padx=(8, 4))
+            self.abr = ctk.CTkOptionMenu(
+                self.opt_frame, values=["128k", "192k", "256k", "320k"], width=100)
+            self.abr.set("192k")
+            self.abr.pack(side="left", padx=4)
+            ctk.CTkLabel(self.opt_frame,
+                         text="(Lossless formats ignore bitrate)").pack(
+                side="left", padx=10)
+
+    def _on_category_change(self, _=None):
+        mapping = {"Image": C.IMAGE_FORMATS, "Video": C.VIDEO_FORMATS,
+                   "Audio": C.AUDIO_FORMATS}
+        vals = mapping[self.category.get()]
+        self.out_format.configure(values=vals)
+        self.out_format.set(vals[0])
+        self._build_image_options()
+
+    def _add_files(self):
+        paths = filedialog.askopenfilenames(title="Select files to convert")
+        if not paths:
+            return
+        for p in paths:
+            if p not in self.files:
+                self.files.append(p)
+        self._refresh_file_box()
+
+    def _clear_files(self):
+        self.files = []
+        self._refresh_file_box()
+
+    def _refresh_file_box(self):
+        self.file_box.configure(state="normal")
+        self.file_box.delete("1.0", "end")
+        if not self.files:
+            self.file_box.insert("1.0", "No files added yet.\n")
+        else:
+            for p in self.files:
+                cat = C.detect_category(p) or "?"
+                self.file_box.insert("end", f"[{cat}]  {p}\n")
+        self.file_box.configure(state="disabled")
+
+    def _pick_out_dir(self):
+        d = filedialog.askdirectory()
+        if d:
+            self.out_dir.delete(0, "end")
+            self.out_dir.insert(0, d)
+
+    def _start_convert(self):
+        if not self.files:
+            messagebox.showwarning(APP_TITLE, "Add some files first.")
+            return
+        self.convert_btn.configure(state="disabled")
+        threading.Thread(target=self._convert_worker, daemon=True).start()
+
+    def _set_status(self, text, prog=None):
+        self.status.configure(text=text)
+        if prog is not None:
+            self.progress.set(prog)
+
+    def _convert_worker(self):
+        cat = self.category.get()
+        out_format = self.out_format.get()
+        out_dir = self.out_dir.get().strip() or None
+        total = len(self.files)
+        done = 0
+        errors = []
+
+        # Gather options on the UI thread values (already simple vars)
+        resize = None
+        quality = 90
+        video_height = None
+        audio_bitrate = "192k"
+        if cat == "Image":
+            quality = int(self.quality.get())
+            w = self.resize_w.get().strip()
+            if w.isdigit():
+                resize = ("width", int(w))
+        elif cat == "Video":
+            res = getattr(self, "vres", None)
+            if res and res.get() != "Original":
+                video_height = int(res.get().replace("p", ""))
+            audio_bitrate = self.abr.get()
+        elif cat == "Audio":
+            audio_bitrate = self.abr.get()
+
+        for src in self.files:
+            name = os.path.basename(src)
+            self.after(0, self._set_status, f"Converting {name}...",
+                       done / total)
+            try:
+                base = os.path.splitext(os.path.basename(src))[0]
+                folder = out_dir or os.path.dirname(src)
+                os.makedirs(folder, exist_ok=True)
+                ext = out_format.lower()
+                dst = os.path.join(folder, f"{base}.{ext}")
+                if os.path.abspath(dst) == os.path.abspath(src):
+                    dst = os.path.join(folder, f"{base}_converted.{ext}")
+
+                if cat == "Image":
+                    rs = None
+                    if resize:
+                        from PIL import Image
+                        iw, ih = Image.open(src).size
+                        tw = resize[1]
+                        rs = (tw, max(1, round(ih * tw / iw)))
+                    C.convert_image(src, dst, out_format, quality=quality, resize=rs)
+                else:
+                    args = C.build_ffmpeg_args(cat, out_format, src,
+                                               video_height=video_height,
+                                               audio_bitrate=audio_bitrate)
+                    C.convert_media(src, dst, args)
+                done += 1
+            except Exception as e:
+                errors.append(f"{name}: {e}")
+
+        self.after(0, self._set_status,
+                   f"Done: {done}/{total} converted", 1.0)
+        self.after(0, lambda: self.convert_btn.configure(state="normal"))
+        if errors:
+            self.after(0, lambda: messagebox.showerror(
+                APP_TITLE, "Some files failed:\n\n" + "\n".join(errors[:10])))
+        elif done:
+            self.after(0, lambda: messagebox.showinfo(
+                APP_TITLE, f"Converted {done} file(s) successfully."))
+
+    # ==================================================================
+    # QR TAB
+    # ==================================================================
+    def _build_qr_tab(self, root):
+        self.qr_fg = "#000000"
+        self.qr_bg = "#ffffff"
+        self.qr_grad2 = "#4444ff"
+        self.qr_logo = None
+        self.qr_field_widgets = {}
+        self._qr_preview_img = None
+
+        left = ctk.CTkScrollableFrame(root, width=440)
+        left.pack(side="left", fill="both", expand=False, padx=(10, 6), pady=10)
+        right = ctk.CTkFrame(root)
+        right.pack(side="right", fill="both", expand=True, padx=(6, 10), pady=10)
+
+        # --- Data type ---
+        ctk.CTkLabel(left, text="Data type", font=("", 14, "bold")).pack(
+            anchor="w", pady=(4, 2))
+        self.qr_type = ctk.CTkOptionMenu(
+            left, values=["URL", "Text", "WiFi", "Contact (vCard)",
+                          "Email", "Phone", "SMS"],
+            command=lambda _: self._build_qr_fields(), width=200)
+        self.qr_type.pack(anchor="w", pady=(0, 6))
+
+        self.qr_fields_frame = ctk.CTkFrame(left)
+        self.qr_fields_frame.pack(fill="x", pady=4)
+        self._build_qr_fields()
+
+        # --- Styling ---
+        ctk.CTkLabel(left, text="Styling", font=("", 14, "bold")).pack(
+            anchor="w", pady=(10, 2))
+
+        row = ctk.CTkFrame(left)
+        row.pack(fill="x", pady=2)
+        self.fg_btn = ctk.CTkButton(row, text="Foreground", width=130,
+                                    command=lambda: self._pick_color("fg"))
+        self.fg_btn.pack(side="left", padx=4)
+        self.bg_btn = ctk.CTkButton(row, text="Background", width=130,
+                                    command=lambda: self._pick_color("bg"))
+        self.bg_btn.pack(side="left", padx=4)
+        self._refresh_color_btns()
+
+        ctk.CTkLabel(left, text="Module shape").pack(anchor="w", pady=(8, 0))
+        self.qr_shape = ctk.CTkOptionMenu(
+            left, values=["square", "rounded", "dots", "gapped",
+                          "vertical bars", "horizontal bars"], width=200)
+        self.qr_shape.pack(anchor="w", pady=2)
+
+        # Gradient
+        self.grad_on = ctk.CTkCheckBox(left, text="Gradient fill",
+                                       command=self._toggle_grad)
+        self.grad_on.pack(anchor="w", pady=(8, 2))
+        self.grad_row = ctk.CTkFrame(left)
+        self.qr_grad_type = ctk.CTkOptionMenu(
+            self.grad_row, values=["radial", "square", "horizontal", "vertical"],
+            width=120)
+        self.qr_grad_type.pack(side="left", padx=4)
+        self.grad2_btn = ctk.CTkButton(self.grad_row, text="2nd color", width=110,
+                                       command=lambda: self._pick_color("grad2"))
+        self.grad2_btn.pack(side="left", padx=4)
+
+        ctk.CTkLabel(left, text="Error correction (higher = more robust, denser)").pack(
+            anchor="w", pady=(8, 0))
+        self.qr_ec = ctk.CTkOptionMenu(left, values=["L", "M", "Q", "H"], width=100)
+        self.qr_ec.set("M")
+        self.qr_ec.pack(anchor="w", pady=2)
+
+        # Logo
+        logo_row = ctk.CTkFrame(left)
+        logo_row.pack(fill="x", pady=(8, 2))
+        ctk.CTkButton(logo_row, text="Add logo", width=100,
+                      command=self._pick_logo).pack(side="left", padx=4)
+        ctk.CTkButton(logo_row, text="Remove", width=80, fg_color="gray30",
+                      command=self._remove_logo).pack(side="left", padx=4)
+        self.logo_lbl = ctk.CTkLabel(logo_row, text="none", anchor="w")
+        self.logo_lbl.pack(side="left", padx=6)
+
+        # Export options
+        ctk.CTkLabel(left, text="Export", font=("", 14, "bold")).pack(
+            anchor="w", pady=(10, 2))
+        exp = ctk.CTkFrame(left)
+        exp.pack(fill="x", pady=2)
+        ctk.CTkLabel(exp, text="Size").pack(side="left", padx=(4, 2))
+        self.qr_size = ctk.CTkOptionMenu(
+            exp, values=["512", "768", "1024", "2048"], width=90)
+        self.qr_size.set("1024")
+        self.qr_size.pack(side="left", padx=4)
+        self.qr_transparent = ctk.CTkCheckBox(exp, text="Transparent bg")
+        self.qr_transparent.pack(side="left", padx=8)
+
+        btns = ctk.CTkFrame(left)
+        btns.pack(fill="x", pady=10)
+        ctk.CTkButton(btns, text="Preview", command=self._qr_preview,
+                      width=120).pack(side="left", padx=4)
+        ctk.CTkButton(btns, text="Save PNG", command=lambda: self._qr_save("png"),
+                      width=120).pack(side="left", padx=4)
+        ctk.CTkButton(btns, text="Save SVG", command=lambda: self._qr_save("svg"),
+                      width=120).pack(side="left", padx=4)
+
+        # Preview canvas
+        self.qr_preview_lbl = ctk.CTkLabel(right, text="Preview appears here",
+                                           width=360, height=360)
+        self.qr_preview_lbl.pack(expand=True)
+
+    _QR_FIELDS = {
+        "URL": [("url", "Website URL")],
+        "Text": [("text", "Text")],
+        "WiFi": [("ssid", "Network name (SSID)"), ("password", "Password"),
+                 ("security", "Security: WPA / WEP / nopass")],
+        "Contact (vCard)": [("first", "First name"), ("last", "Last name"),
+                            ("org", "Organization"), ("phone", "Phone"),
+                            ("email", "Email"), ("url", "Website")],
+        "Email": [("email", "To address"), ("subject", "Subject"),
+                  ("body", "Body")],
+        "Phone": [("phone", "Phone number")],
+        "SMS": [("phone", "Phone number"), ("message", "Message")],
+    }
+
+    def _build_qr_fields(self):
+        for w in self.qr_fields_frame.winfo_children():
+            w.destroy()
+        self.qr_field_widgets = {}
+        for key, label in self._QR_FIELDS[self.qr_type.get()]:
+            ctk.CTkLabel(self.qr_fields_frame, text=label).pack(anchor="w", padx=4)
+            e = ctk.CTkEntry(self.qr_fields_frame, width=390)
+            e.pack(anchor="w", padx=4, pady=(0, 4))
+            if key == "security":
+                e.insert(0, "WPA")
+            self.qr_field_widgets[key] = e
+
+    def _collect_qr_fields(self):
+        f = {k: w.get() for k, w in self.qr_field_widgets.items()}
+        if "hidden" not in f:
+            f["hidden"] = False
+        if "security" in f:
+            f["security"] = f["security"].strip() or "WPA"
+        return f
+
+    def _pick_color(self, which):
+        start = {"fg": self.qr_fg, "bg": self.qr_bg, "grad2": self.qr_grad2}[which]
+        c = colorchooser.askcolor(color=start, title="Pick a color")
+        if c and c[1]:
+            setattr(self, {"fg": "qr_fg", "bg": "qr_bg",
+                           "grad2": "qr_grad2"}[which], c[1])
+            self._refresh_color_btns()
+
+    def _refresh_color_btns(self):
+        self.fg_btn.configure(fg_color=self.qr_fg,
+                              text_color=self._contrast(self.qr_fg))
+        self.bg_btn.configure(fg_color=self.qr_bg,
+                              text_color=self._contrast(self.qr_bg))
+        if hasattr(self, "grad2_btn"):
+            self.grad2_btn.configure(fg_color=self.qr_grad2,
+                                     text_color=self._contrast(self.qr_grad2))
+
+    @staticmethod
+    def _contrast(hexcolor):
+        h = hexcolor.lstrip("#")
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return "#000000" if (r * 299 + g * 587 + b * 114) / 1000 > 140 else "#ffffff"
+
+    def _toggle_grad(self):
+        if self.grad_on.get():
+            self.grad_row.pack(fill="x", pady=2)
+        else:
+            self.grad_row.pack_forget()
+
+    def _pick_logo(self):
+        p = filedialog.askopenfilename(
+            title="Choose a logo image",
+            filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.bmp")])
+        if p:
+            self.qr_logo = p
+            self.logo_lbl.configure(text=os.path.basename(p))
+
+    def _remove_logo(self):
+        self.qr_logo = None
+        self.logo_lbl.configure(text="none")
+
+    def _gather_qr(self):
+        data = C.format_qr_payload(self.qr_type.get(), self._collect_qr_fields())
+        if not data.strip():
+            raise ValueError("Please fill in the content for the QR code.")
+        gradient = {"enabled": bool(self.grad_on.get()),
+                    "color2": self.qr_grad2,
+                    "type": self.qr_grad_type.get()}
+        # Logos need high error correction to stay scannable.
+        ec = self.qr_ec.get()
+        if self.qr_logo and ec in ("L", "M"):
+            ec = "H"
+        return data, gradient, ec
+
+    def _qr_preview(self):
+        try:
+            data, gradient, ec = self._gather_qr()
+            img = C.make_qr_image(
+                data, fg=self.qr_fg, bg=self.qr_bg,
+                module_style=self.qr_shape.get(), gradient=gradient,
+                error=ec, box_size=10, border=4, logo_path=self.qr_logo,
+                transparent=bool(self.qr_transparent.get()))
+            disp = img.copy()
+            disp.thumbnail((360, 360))
+            self._qr_preview_img = ctk.CTkImage(light_image=disp, dark_image=disp,
+                                                size=disp.size)
+            self.qr_preview_lbl.configure(image=self._qr_preview_img, text="")
+        except Exception as e:
+            messagebox.showerror(APP_TITLE, str(e))
+
+    def _qr_save(self, kind):
+        try:
+            data, gradient, ec = self._gather_qr()
+            if kind == "png":
+                path = filedialog.asksaveasfilename(
+                    defaultextension=".png",
+                    filetypes=[("PNG image", "*.png")])
+                if not path:
+                    return
+                size = int(self.qr_size.get())
+                img = C.make_qr_image(
+                    data, fg=self.qr_fg, bg=self.qr_bg,
+                    module_style=self.qr_shape.get(), gradient=gradient,
+                    error=ec, box_size=16, border=4, logo_path=self.qr_logo,
+                    transparent=bool(self.qr_transparent.get()))
+                img = img.resize((size, size))
+                img.save(path)
+            else:
+                path = filedialog.asksaveasfilename(
+                    defaultextension=".svg",
+                    filetypes=[("SVG vector", "*.svg")])
+                if not path:
+                    return
+                C.save_qr_svg(data, path, fg=self.qr_fg, bg=self.qr_bg,
+                              error=ec, border=4,
+                              transparent=bool(self.qr_transparent.get()))
+            messagebox.showinfo(APP_TITLE, f"Saved:\n{path}")
+            self._qr_preview()
+        except Exception as e:
+            messagebox.showerror(APP_TITLE, str(e))
+
+
+if __name__ == "__main__":
+    App().mainloop()
