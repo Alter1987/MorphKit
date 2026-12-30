@@ -20,24 +20,44 @@ Made by **[Alter Industries](https://alterindustries.dev)** ·
 
 ---
 
-## Quick start (try it without building)
+## Download (no install, no Python needed)
 
-1. Install Python 3.10+ from https://www.python.org/downloads/ — tick
-   **"Add Python to PATH"** during install.
-2. Double-click **`run.bat`**. The first run installs the libraries, then the
-   app opens. Future runs open instantly.
+Grab the latest build for your OS from the
+**[Releases page](https://github.com/Alter1987/MorphKit/releases/latest)**:
 
-## Build the standalone .exe
+| Platform | File | How to run |
+|----------|------|------------|
+| 🪟 Windows | `MorphKit-Windows.exe` | Double-click it |
+| 🍎 macOS | `MorphKit-macOS.zip` | Unzip, then right-click the app → **Open** |
+| 🐧 Linux | `MorphKit-Linux` | `chmod +x MorphKit-Linux` then run it |
 
-1. Double-click **`build.bat`**.
-2. Wait a couple of minutes. When it finishes you'll have:
+> The apps aren't code-signed, so your OS may warn on first launch — on Windows
+> choose *More info → Run anyway*; on macOS right-click → *Open*.
 
-   ```
-   dist\MorphKit.exe
-   ```
+---
 
-3. That single `.exe` is self-contained — copy it anywhere (Desktop, USB stick,
-   another PC) and double-click to run. No Python needed on that machine.
+## Run from source
+
+Requires Python 3.10+ (https://www.python.org/downloads/ — on Windows tick
+*"Add Python to PATH"*; on Linux also install Tk, e.g. `sudo apt install python3-tk`).
+
+- **Windows:** double-click **`run.bat`**
+- **macOS / Linux:** `./run.sh`
+
+The first run installs the libraries; after that it opens instantly.
+
+## Build it yourself
+
+- **Windows:** double-click **`build.bat`** → produces `dist\MorphKit.exe`
+- **macOS / Linux:** `pip install -r requirements.txt pyinstaller` then run the
+  PyInstaller command from `build.bat` (swap the `--add-data` separator from
+  `;` to `:` and drop `--icon`).
+
+The result is a single self-contained app you can copy anywhere — no Python
+needed on the target machine.
+
+> Maintainers: pushing a `v*` tag triggers the GitHub Actions workflow that
+> builds all three platforms and publishes them to a Release automatically.
 
 ---
 

@@ -1,7 +1,7 @@
 name: Build and Release
 
-# Builds a standalone Windows MorphKit.exe and publishes it as a GitHub Release.
-# Triggered automatically whenever you push a version tag like v1.0.0,
+# Builds standalone MorphKit apps for Windows, macOS and Linux and publishes
+# them as a GitHub Release. Triggered when you push a version tag like v1.0.0,
 # or manually from the Actions tab (Run workflow).
 
 on:
@@ -14,8 +14,25 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
-    runs-on: windows-latest
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            sep: ";"
+            iconflag: "--icon icon.ico"
+          - os: macos-latest
+            label: macOS
+            sep: ":"
+            iconflag: ""
+          - os: ubuntu-latest
+            label: Linux
+            sep: ":"
+            iconflag: ""
 
     steps:
       - name: Check out code
@@ -31,37 +48,59 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Build MorphKit.exe
+      - name: Build MorphKit
         run: >
           pyinstaller --noconfirm --onefile --windowed --name MorphKit
-          --icon icon.ico
-          --add-data "icon.ico;."
-          --add-data "logo.png;."
+          ${{ matrix.iconflag }}
+          --add-data "icon.ico${{ matrix.sep }}."
+          --add-data "logo.png${{ matrix.sep }}."
           --collect-all customtkinter
           --collect-all imageio_ffmpeg
           --collect-all pillow_heif
           app.py
 
+      - name: Package artifact
+        shell: bash
+        run: |
+          mkdir -p out
+          case "${{ runner.os }}" in
+            Windows)
+              cp dist/MorphKit.exe "out/MorphKit-Windows.exe" ;;
+            macOS)
+              # --windowed produces a MorphKit.app bundle; zip it for download
+              ( cd dist && zip -r -q ../out/MorphKit-macOS.zip MorphKit.app ) ;;
+            Linux)
+              cp dist/MorphKit "out/MorphKit-Linux"
+              chmod +x "out/MorphKit-Linux" ;;
+          esac
+          ls -la out
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MorphKit-windows
-          path: dist/MorphKit.exe
+          name: MorphKit-${{ matrix.label }}
+          path: out/*
 
-      - name: Publish release
+      - name: Publish to release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/MorphKit.exe
-          generate_release_notes: true
+          files: out/*
           body: |
             ## MorphKit ${{ github.ref_name }}
 
             A free, 100% local file converter + QR code generator — no ads, no uploads.
 
-            ### Download
-            Grab **MorphKit.exe** below, double-click it, and you're running. No install, no Python needed.
-            > Windows may show a SmartScreen warning the first time because the app isn't code-signed — click **More info -> Run anyway**.
+            ### Downloads
+            | Platform | File |
+            |----------|------|
+            | 🪟 Windows | **MorphKit-Windows.exe** — double-click to run |
+            | 🍎 macOS | **MorphKit-macOS.zip** — unzip, then right-click the app → Open |
+            | 🐧 Linux | **MorphKit-Linux** — `chmod +x MorphKit-Linux` then run it |
+
+            > The apps aren't code-signed, so your OS may warn on first launch:
+            > - **Windows:** SmartScreen → *More info* → *Run anyway*
+            > - **macOS:** right-click → *Open* (or System Settings → Privacy & Security → *Open Anyway*)
 
             ### Features
             - **Convert** images (PNG, JPG, WEBP, HEIC, BMP, GIF, TIFF, ICO), video (MP4, MKV, MOV, AVI, WEBM, GIF) and audio (MP3, WAV, FLAC, AAC, OGG, M4A) — batch supported, ffmpeg bundled in.
