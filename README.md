@@ -27,9 +27,9 @@ Grab the latest build for your OS from the
 
 | Platform | File | How to run |
 |----------|------|------------|
-| 🪟 Windows | `MorphKit-Windows.exe` | Double-click it |
-| 🍎 macOS | `MorphKit-macOS.zip` | Unzip, then right-click the app → **Open** |
-| 🐧 Linux | `MorphKit-Linux` | `chmod +x MorphKit-Linux` then run it |
+|  Windows | `MorphKit-Windows.exe` | Double-click it |
+|  macOS | `MorphKit-macOS.zip` | Unzip, then right-click the app → **Open** |
+|  Linux | `MorphKit-Linux` | `chmod +x MorphKit-Linux` then run it |
 
 > The apps aren't code-signed, so your OS may warn on first launch — on Windows
 > choose *More info → Run anyway*; on macOS right-click → *Open*.
