@@ -1,0 +1,70 @@
+name: Build and Release
+
+# Builds a standalone Windows MorphKit.exe and publishes it as a GitHub Release.
+# Triggered automatically whenever you push a version tag like v1.0.0,
+# or manually from the Actions tab (Run workflow).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build MorphKit.exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name MorphKit
+          --icon icon.ico
+          --add-data "icon.ico;."
+          --add-data "logo.png;."
+          --collect-all customtkinter
+          --collect-all imageio_ffmpeg
+          --collect-all pillow_heif
+          app.py
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MorphKit-windows
+          path: dist/MorphKit.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MorphKit.exe
+          generate_release_notes: true
+          body: |
+            ## MorphKit ${{ github.ref_name }}
+
+            A free, 100% local file converter + QR code generator — no ads, no uploads.
+
+            ### Download
+            Grab **MorphKit.exe** below, double-click it, and you're running. No install, no Python needed.
+            > Windows may show a SmartScreen warning the first time because the app isn't code-signed — click **More info -> Run anyway**.
+
+            ### Features
+            - **Convert** images (PNG, JPG, WEBP, HEIC, BMP, GIF, TIFF, ICO), video (MP4, MKV, MOV, AVI, WEBM, GIF) and audio (MP3, WAV, FLAC, AAC, OGG, M4A) — batch supported, ffmpeg bundled in.
+            - **QR codes** with custom colors, gradients, module shapes, center logos, and PNG/SVG export (URL, Text, WiFi, vCard, Email, Phone, SMS).
+
+            Made by [Alter Industries](https://alterindustries.dev) · [Discord](https://discord.gg/9ZGD5FzkKk)
