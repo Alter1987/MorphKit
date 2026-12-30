@@ -103,6 +103,21 @@ def _glyph_image(kind, px=18):
     return ctk.CTkImage(light_image=im, dark_image=im, size=(px, px))
 
 
+def _footer_icon(name, px=18):
+    """Official brand logo if we have one bundled, else a drawn glyph."""
+    rel = BRAND_ICON_FILES.get(name)
+    if rel:
+        p = resource_path(rel)
+        if os.path.isfile(p):
+            try:
+                from PIL import Image
+                im = Image.open(p).convert("RGBA").resize((px, px), Image.LANCZOS)
+                return ctk.CTkImage(light_image=im, dark_image=im, size=(px, px))
+            except Exception:
+                pass
+    return _glyph_image(name, px)
+
+
 class _Tooltip:
     """A tiny hover tooltip for a widget."""
     def __init__(self, widget, text):
@@ -141,9 +156,8 @@ LINKS = {
     "Website": "https://alterindustries.dev",
     "GitHub": "https://github.com/Alter1987/MorphKit",
     "Discord": "https://discord.gg/9ZGD5FzkKk",
-    # Where the Support (donate) button points. Swap for a Ko-fi / Buy Me a
-    # Coffee / GitHub Sponsors / PayPal link when you have one.
-    "Support": "https://alterindustries.dev",
+    # Support (donate) button -> Ko-fi.
+    "Support": "https://ko-fi.com/Alter1987",
 }
 
 # Brand-ish accent colors for the footer icon buttons (normal, hover)
@@ -156,6 +170,16 @@ LINK_COLORS = {
 
 # Footer button order and the tooltip/label for each.
 FOOTER_ITEMS = ["Website", "GitHub", "Discord", "Support"]
+
+# Official brand logos (white, from the simple-icons set) for the footer.
+# Website has no single brand mark, so it uses a drawn globe glyph.
+BRAND_ICON_FILES = {
+    "GitHub": "assets/github.png",
+    "Discord": "assets/discord.png",
+    "Support": "assets/kofi.png",
+}
+FOOTER_TOOLTIP = {"Website": "Website", "GitHub": "GitHub",
+                  "Discord": "Discord", "Support": "Support on Ko-fi"}
 
 
 # Base class gains drag-and-drop mixin only when tkinterdnd2 is available.
@@ -268,7 +292,7 @@ class App(_AppBase):
         right.pack(side="right", padx=10)
         for name in FOOTER_ITEMS:
             fg, hover = LINK_COLORS[name]
-            img = _glyph_image(name)
+            img = _footer_icon(name)
             self._footer_icons[name] = img
             btn = ctk.CTkButton(
                 right, text="", image=img, width=36, height=32,
@@ -276,7 +300,7 @@ class App(_AppBase):
                 command=lambda u=LINKS[name]: webbrowser.open(u),
             )
             btn.pack(side="left", padx=4)
-            _Tooltip(btn, name)
+            _Tooltip(btn, FOOTER_TOOLTIP.get(name, name))
 
     # ==================================================================
     # CONVERT TAB

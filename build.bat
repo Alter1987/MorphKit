@@ -31,6 +31,7 @@ pyinstaller --noconfirm --onefile --windowed --name MorphKit ^
   --icon icon.ico ^
   --add-data "icon.ico;." ^
   --add-data "logo.png;." ^
+  --add-data "assets;assets" ^
   --collect-all customtkinter ^
   --collect-all imageio_ffmpeg ^
   --collect-all pillow_heif ^

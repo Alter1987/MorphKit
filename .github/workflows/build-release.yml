@@ -54,6 +54,7 @@ jobs:
           ${{ matrix.iconflag }}
           --add-data "icon.ico${{ matrix.sep }}."
           --add-data "logo.png${{ matrix.sep }}."
+          --add-data "assets${{ matrix.sep }}assets"
           --collect-all customtkinter
           --collect-all imageio_ffmpeg
           --collect-all pillow_heif
