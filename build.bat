@@ -28,6 +28,9 @@ if errorlevel 1 (
 echo.
 echo === [3/4] Building the EXE (this can take a couple of minutes) ===
 pyinstaller --noconfirm --onefile --windowed --name MorphKit ^
+  --icon icon.ico ^
+  --add-data "icon.ico;." ^
+  --add-data "logo.png;." ^
   --collect-all customtkinter ^
   --collect-all imageio_ffmpeg ^
   --collect-all pillow_heif ^

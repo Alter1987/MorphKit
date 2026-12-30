@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" alt="MorphKit" width="120">
+</p>
+
 # MorphKit
 
 **A free, 100% local file converter + QR code generator.** No ads, no uploads,
@@ -86,4 +90,8 @@ Tips:
 - 💬 Discord: https://discord.gg/9ZGD5FzkKk
 - 🐙 GitHub: https://github.com/Alter1987/free-file-converter-and-qr-code-generator
 
-© Alter Industries. Free to use.
+## License
+
+Released under the [MIT License](LICENSE) — free to use, modify, and share.
+
+© 2026 Alter Industries.

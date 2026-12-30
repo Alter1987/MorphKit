@@ -6,6 +6,7 @@ Run:   python app.py
 Build: build.bat   (produces dist/MorphKit.exe)
 """
 import os
+import sys
 import threading
 import webbrowser
 import tkinter as tk
@@ -14,6 +15,13 @@ from tkinter import filedialog, colorchooser, messagebox
 import customtkinter as ctk
 
 import converters as C
+
+
+def resource_path(name):
+    """Path to a bundled resource, working both from source and inside the
+    PyInstaller one-file .exe (which unpacks data to sys._MEIPASS)."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -43,6 +51,7 @@ class App(ctk.CTk):
         self.title(APP_TITLE)
         self.geometry("920x720")
         self.minsize(860, 660)
+        self._set_app_icon()
 
         # Footer first so it stays pinned to the bottom under the tabs.
         self._build_footer()
@@ -54,6 +63,23 @@ class App(ctk.CTk):
 
         self._build_convert_tab(self.tabs.tab("Convert"))
         self._build_qr_tab(self.tabs.tab("QR Generator"))
+
+    def _set_app_icon(self):
+        """Set the title-bar / taskbar icon. .ico works on Windows; fall back
+        to a PNG via iconphoto elsewhere. Never crash if the file is missing."""
+        try:
+            ico = resource_path("icon.ico")
+            if os.name == "nt" and os.path.isfile(ico):
+                self.iconbitmap(ico)
+                return
+        except Exception:
+            pass
+        try:
+            png = resource_path("logo.png")
+            if os.path.isfile(png):
+                self.iconphoto(True, tk.PhotoImage(file=png))
+        except Exception:
+            pass
 
     # ==================================================================
     # BRANDING FOOTER
